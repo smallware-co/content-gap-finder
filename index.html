@@ -1,0 +1,642 @@
+<!--
+  Content Gap Finder
+  Built by Jaren Cudilla — https://engineeredai.net
+  Free to use with attribution. Link back to https://engineeredai.net if you share or fork this.
+  Source: https://github.com/smallware-co/content-gap-finder
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Content Gap Finder — EngineeredAI Tools</title>
+<meta name="description" content="Find content gaps between your site and competitors. See what they rank for that you don't, your strengths, shared topics, and quick wins. AI-powered, bring your own key.">
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --amber: #F5A623;
+    --bg: #080808;
+    --bg-card: #0e0e0e;
+    --bg-card-hover: #131313;
+    --bg-input: #0c0c0c;
+    --border: #1c1c1c;
+    --border-mid: #262626;
+    --text: #e2e2e2;
+    --text-mid: #888;
+    --text-dim: #444;
+    --green: #4ade80;
+    --blue: #60a5fa;
+    --red: #f87171;
+    --purple: #c084fc;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; min-height: 100vh; }
+
+  /* NAV */
+  .nav { position: sticky; top: 0; z-index: 100; display: flex; align-items: center; padding: 0 24px; height: 48px; background: rgba(8,8,8,0.95); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .nav-brand { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.1em; color: var(--text); text-decoration: none; }
+  .nav-brand span { color: var(--amber); }
+  .nav-sep { font-family: var(--mono); color: var(--text-dim); margin: 0 10px; font-size: 12px; }
+  .nav-path { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+  .nav-path span { color: var(--amber); }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .nav-link { font-family: var(--mono); font-size: 11px; color: var(--text-dim); text-decoration: none; transition: color 0.15s; }
+  .nav-link:hover { color: var(--amber); }
+
+  /* LAYOUT */
+  .layout { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 48px); }
+
+  /* LEFT PANEL */
+  .panel-left { border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 28px 20px; gap: 20px; overflow-y: auto; }
+  .panel-title { font-family: var(--mono); font-size: 11px; color: var(--amber); letter-spacing: 0.12em; margin-bottom: 4px; }
+  .panel-heading { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--text); line-height: 1.3; margin-bottom: 6px; }
+  .panel-heading em { color: var(--amber); font-style: normal; }
+  .panel-sub { font-size: 12px; color: var(--text-mid); line-height: 1.65; }
+  .divider { height: 1px; background: var(--border); flex-shrink: 0; }
+
+  /* FIELDS */
+  .field-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; color: var(--text-dim); margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; }
+  .field-label a { color: var(--amber); text-decoration: none; font-size: 10px; }
+  input[type="text"], input[type="password"], input[type="url"], select, textarea {
+    width: 100%; background: var(--bg-input); border: 1px solid var(--border-mid); border-radius: 3px;
+    color: var(--text); font-family: var(--mono); font-size: 12px; padding: 10px 12px;
+    outline: none; transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--amber); }
+  input::placeholder, textarea::placeholder { color: var(--text-dim); }
+  select { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23444'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+  .key-note { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 6px; line-height: 1.5; }
+  .key-note .ok { color: var(--green); }
+
+  /* URL INPUTS */
+  .url-group { display: flex; flex-direction: column; gap: 10px; }
+  .url-field { position: relative; }
+  .url-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; position: absolute; left: 10px; top: -7px; background: var(--bg-input); padding: 0 4px; z-index: 1; }
+  .url-label.yours { color: var(--green); }
+  .url-label.competitor { color: var(--red); }
+
+  /* ANALYSIS TOGGLES */
+  .toggles-grid { display: flex; flex-direction: column; gap: 8px; }
+  .toggle-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 3px;
+    cursor: pointer; transition: border-color 0.15s; user-select: none;
+  }
+  .toggle-row:hover { border-color: var(--border-mid); }
+  .toggle-row.checked { border-color: var(--border-mid); }
+  .toggle-check {
+    width: 16px; height: 16px; border: 1px solid var(--border-mid);
+    border-radius: 2px; flex-shrink: 0; display: flex; align-items: center;
+    justify-content: center; font-size: 10px; transition: all 0.15s;
+  }
+  .toggle-row.checked .toggle-check { background: var(--amber); border-color: var(--amber); color: #000; }
+  .toggle-info { flex: 1; }
+  .toggle-name { font-family: var(--mono); font-size: 11px; color: var(--text); }
+  .toggle-desc { font-size: 11px; color: var(--text-dim); margin-top: 2px; line-height: 1.4; }
+  .toggle-badge { font-family: var(--mono); font-size: 9px; padding: 2px 6px; border-radius: 2px; }
+  .badge-default { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .badge-tokens { background: rgba(245,166,35,0.1); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+
+  /* CONTEXT FIELD */
+  .context-area { font-size: 12px; resize: vertical; min-height: 60px; font-family: var(--sans); }
+
+  /* RUN BTN */
+  .run-btn { width: 100%; background: var(--amber); color: #000; border: none; border-radius: 3px; font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; padding: 12px; cursor: pointer; transition: background 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .run-btn:hover { background: #e8971f; }
+  .run-btn:disabled { background: #1e1e1e; color: var(--text-dim); cursor: not-allowed; }
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(0,0,0,0.3); border-top-color: #000; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+  .run-btn.loading .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-msg { font-family: var(--mono); font-size: 11px; color: var(--red); padding: 9px 12px; background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.2); border-radius: 3px; display: none; line-height: 1.5; }
+  .error-msg.visible { display: block; }
+
+  /* RIGHT PANEL */
+  .panel-right { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* EMPTY STATE */
+  .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); padding: 40px; text-align: center; }
+  .empty-icon { font-size: 28px; opacity: 0.2; margin-bottom: 4px; }
+
+  /* LOADING STATE */
+  .loading-state { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 40px; }
+  .loading-state.visible { display: flex; }
+  .loading-bar-wrap { width: 200px; height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+  .loading-bar { height: 100%; background: var(--amber); animation: loadBar 1.8s ease-in-out infinite; }
+  @keyframes loadBar { 0%{width:0%;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0%;margin-left:100%} }
+  .loading-steps { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+  .loading-step { font-family: var(--mono); font-size: 10px; color: var(--text-dim); opacity: 0; transition: opacity 0.4s; }
+  .loading-step.active { opacity: 1; color: var(--amber); }
+  .loading-step.done { opacity: 0.4; color: var(--green); }
+
+  /* OUTPUT */
+  .output-wrap { display: none; flex-direction: column; height: 100%; }
+  .output-wrap.visible { display: flex; }
+  .output-toolbar { display: flex; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap; }
+  .output-label { font-family: var(--mono); font-size: 11px; color: var(--amber); letter-spacing: 0.1em; }
+  .url-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .url-tag { font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 2px; }
+  .url-tag.yours { background: rgba(74,222,128,0.08); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .url-tag.comp { background: rgba(248,113,113,0.08); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .toolbar-actions { margin-left: auto; display: flex; gap: 6px; }
+  .toolbar-btn { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; padding: 5px 12px; background: transparent; border: 1px solid var(--border-mid); border-radius: 2px; color: var(--text-dim); cursor: pointer; transition: all 0.15s; }
+  .toolbar-btn:hover { border-color: var(--amber); color: var(--amber); }
+  .toolbar-btn.copied { border-color: var(--green); color: var(--green); }
+
+  .output-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .output-body::-webkit-scrollbar { width: 4px; }
+  .output-body::-webkit-scrollbar-thumb { background: var(--border-mid); border-radius: 2px; }
+
+  /* SECTION */
+  .result-section { animation: fadeUp 0.3s ease both; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .result-section:nth-child(1){animation-delay:0.05s}
+  .result-section:nth-child(2){animation-delay:0.1s}
+  .result-section:nth-child(3){animation-delay:0.15s}
+  .result-section:nth-child(4){animation-delay:0.2s}
+
+  .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .section-title { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; }
+  .section-title.gaps { color: var(--red); }
+  .section-title.strengths { color: var(--green); }
+  .section-title.shared { color: var(--blue); }
+  .section-title.wins { color: var(--amber); }
+  .section-count { font-family: var(--mono); font-size: 10px; padding: 1px 7px; border-radius: 2px; }
+  .section-count.gaps { background: rgba(248,113,113,0.08); color: var(--red); border: 1px solid rgba(248,113,113,0.15); }
+  .section-count.strengths { background: rgba(74,222,128,0.08); color: var(--green); border: 1px solid rgba(74,222,128,0.15); }
+  .section-count.shared { background: rgba(96,165,250,0.08); color: var(--blue); border: 1px solid rgba(96,165,250,0.15); }
+  .section-count.wins { background: rgba(245,166,35,0.08); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+  .section-line { flex: 1; height: 1px; background: var(--border); }
+
+  /* TOPIC CARDS */
+  .topic-list { display: flex; flex-direction: column; gap: 6px; }
+  .topic-item {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 3px; padding: 12px 14px;
+    transition: border-color 0.12s;
+  }
+  .topic-item:hover { border-color: var(--border-mid); }
+  .topic-item-top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 5px; }
+  .topic-title { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; line-height: 1.4; }
+  .topic-badges { display: flex; gap: 5px; flex-wrap: wrap; flex-shrink: 0; }
+  .badge { font-family: var(--mono); font-size: 9px; padding: 2px 6px; border-radius: 2px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .badge-intent-info { background: rgba(96,165,250,0.08); color: var(--blue); border: 1px solid rgba(96,165,250,0.2); }
+  .badge-intent-comm { background: rgba(245,166,35,0.08); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+  .badge-intent-nav { background: rgba(255,255,255,0.04); color: var(--text-mid); border: 1px solid var(--border); }
+  .badge-prio-high { background: rgba(248,113,113,0.08); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .badge-prio-med { background: rgba(245,166,35,0.08); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+  .badge-prio-low { background: rgba(74,222,128,0.08); color: var(--green); border: 1px solid rgba(74,222,128,0.15); }
+  .badge-winner { background: rgba(74,222,128,0.08); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .badge-tied { background: rgba(96,165,250,0.08); color: var(--blue); border: 1px solid rgba(96,165,250,0.2); }
+  .topic-angle { font-size: 12px; color: var(--text-mid); line-height: 1.5; }
+
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="https://engineeredai.net" class="nav-brand">ENGINEERED<span>AI</span></a>
+  <span class="nav-sep">//</span>
+  <span class="nav-path">tools <span>/ content-gap-finder</span></span>
+  <div class="nav-right">
+    <a href="https://engineeredai.net/tools" class="nav-link">← all tools</a>
+    <a href="https://github.com/smallware-co/content-gap-finder" target="_blank" rel="noopener" class="nav-link">github ↗</a>
+  </div>
+</nav>
+
+<div class="layout">
+
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+    <div>
+      <div class="panel-title">// content-gap-finder</div>
+      <div class="panel-heading">See exactly what<br><em>you're missing.</em></div>
+      <p class="panel-sub">Enter your URL and a competitor's. Get a full content gap analysis — what they cover that you don't, your strengths, shared topics, and quick wins.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- API KEY -->
+    <div>
+      <div class="field-label">
+        <span>🔒 API KEY</span>
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">get free key →</a>
+      </div>
+      <input type="password" id="apiKey" placeholder="paste your Gemini / OpenAI / Anthropic key">
+      <div class="key-note" id="keyNote">Key stays in your browser only. Never stored or logged.</div>
+      <div class="field-label" style="margin-top:10px;">AI PROVIDER</div>
+      <select id="provider">
+        <option value="gemini">Gemini (Google)</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic (Claude)</option>
+      </select>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- URLS -->
+    <div>
+      <div class="field-label">YOUR SITE vs COMPETITOR</div>
+      <div class="url-group">
+        <div class="url-field">
+          <span class="url-label yours">YOUR URL</span>
+          <input type="url" id="yourUrl" placeholder="https://yoursite.com">
+        </div>
+        <div class="url-field">
+          <span class="url-label competitor">COMPETITOR URL</span>
+          <input type="url" id="compUrl" placeholder="https://competitor.com">
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ANALYSIS TOGGLES -->
+    <div>
+      <div class="field-label">ANALYSIS SECTIONS <span style="color:var(--text-dim);font-size:9px;">toggle to control token usage</span></div>
+      <div class="toggles-grid">
+        <div class="toggle-row checked" onclick="toggleSection(this, 'gaps')">
+          <div class="toggle-check">✓</div>
+          <div class="toggle-info">
+            <div class="toggle-name">Content Gaps</div>
+            <div class="toggle-desc">Topics competitor covers that you don't</div>
+          </div>
+          <span class="toggle-badge badge-default">default</span>
+        </div>
+        <div class="toggle-row checked" onclick="toggleSection(this, 'wins')">
+          <div class="toggle-check">✓</div>
+          <div class="toggle-info">
+            <div class="toggle-name">Quick Wins</div>
+            <div class="toggle-desc">High intent gaps with low competition</div>
+          </div>
+          <span class="toggle-badge badge-default">default</span>
+        </div>
+        <div class="toggle-row" onclick="toggleSection(this, 'strengths')">
+          <div class="toggle-check"></div>
+          <div class="toggle-info">
+            <div class="toggle-name">Your Strengths</div>
+            <div class="toggle-desc">Topics you cover that competitor doesn't</div>
+          </div>
+          <span class="toggle-badge badge-tokens">+tokens</span>
+        </div>
+        <div class="toggle-row" onclick="toggleSection(this, 'shared')">
+          <div class="toggle-check"></div>
+          <div class="toggle-info">
+            <div class="toggle-name">Shared Topics</div>
+            <div class="toggle-desc">Both cover — who does it better</div>
+          </div>
+          <span class="toggle-badge badge-tokens">+tokens</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTIONAL CONTEXT -->
+    <div>
+      <div class="field-label">CONTEXT <span style="color:var(--text-dim);font-size:9px;">optional — helps the AI focus</span></div>
+      <textarea class="context-area" id="context" placeholder="e.g. We focus on QA automation for enterprise teams. Competitor is a general dev blog." rows="3"></textarea>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <button class="run-btn" id="runBtn" onclick="runAnalysis()">
+      <div class="spinner"></div>
+      <span id="runBtnText">Analyze Gaps →</span>
+    </button>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right">
+
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">◧</div>
+      <p style="color:var(--text-mid);font-size:13px;">Your analysis will appear here.</p>
+      <p>Enter two URLs and hit <span style="color:var(--amber);">Analyze Gaps →</span></p>
+    </div>
+
+    <div class="loading-state" id="loadingState">
+      <div class="loading-bar-wrap"><div class="loading-bar"></div></div>
+      <div class="loading-steps">
+        <div class="loading-step" id="step1">// reading your site</div>
+        <div class="loading-step" id="step2">// reading competitor site</div>
+        <div class="loading-step" id="step3">// mapping content territories</div>
+        <div class="loading-step" id="step4">// identifying gaps and opportunities</div>
+      </div>
+    </div>
+
+    <div class="output-wrap" id="outputWrap">
+      <div class="output-toolbar">
+        <span class="output-label">// analysis</span>
+        <div class="url-tags">
+          <span class="url-tag yours" id="yourTag"></span>
+          <span class="url-tag comp" id="compTag"></span>
+        </div>
+        <div class="toolbar-actions">
+          <button class="toolbar-btn" onclick="copyAnalysis()">copy</button>
+          <button class="toolbar-btn" onclick="exportCSV()">↓ CSV</button>
+          <button class="toolbar-btn" onclick="resetAnalysis()">new analysis</button>
+        </div>
+      </div>
+      <div class="output-body" id="outputBody"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Persist key + provider
+  const savedKey = localStorage.getItem('sw_api_key');
+  const savedProvider = localStorage.getItem('sw_provider');
+  if (savedKey) { document.getElementById('apiKey').value = savedKey; document.getElementById('keyNote').innerHTML = '<span class="ok">✓</span> Key loaded from browser.'; }
+  if (savedProvider) document.getElementById('provider').value = savedProvider;
+
+  document.getElementById('apiKey').addEventListener('input', () => {
+    const v = document.getElementById('apiKey').value.trim();
+    if (v.length > 10) { localStorage.setItem('sw_api_key', v); document.getElementById('keyNote').innerHTML = '<span class="ok">✓</span> Key saved in browser.'; }
+  });
+  document.getElementById('provider').addEventListener('change', () => localStorage.setItem('sw_provider', document.getElementById('provider').value));
+
+  // Toggle sections
+  const sectionState = { gaps: true, wins: true, strengths: false, shared: false };
+  function toggleSection(row, key) {
+    sectionState[key] = !sectionState[key];
+    row.classList.toggle('checked', sectionState[key]);
+    row.querySelector('.toggle-check').textContent = sectionState[key] ? '✓' : '';
+  }
+
+  function showError(msg) { const e = document.getElementById('errorMsg'); e.textContent = msg; e.classList.add('visible'); }
+  function hideError() { document.getElementById('errorMsg').classList.remove('visible'); }
+
+  let stepTimers = [];
+  function startSteps() {
+    const steps = ['step1','step2','step3','step4'];
+    steps.forEach(s => document.getElementById(s).className = 'loading-step');
+    steps.forEach((s,i) => {
+      stepTimers.push(setTimeout(() => {
+        if (i > 0) document.getElementById(steps[i-1]).classList.add('done');
+        document.getElementById(s).classList.add('active');
+      }, i * 1400));
+    });
+  }
+  function stopSteps() { stepTimers.forEach(clearTimeout); stepTimers = []; ['step1','step2','step3','step4'].forEach(s => document.getElementById(s).className = 'loading-step'); }
+
+  function setLoading(on) {
+    const btn = document.getElementById('runBtn');
+    btn.disabled = on; btn.classList.toggle('loading', on);
+    document.getElementById('runBtnText').textContent = on ? 'Analyzing...' : 'Analyze Gaps →';
+    document.getElementById('emptyState').style.display = on ? 'none' : '';
+    document.getElementById('loadingState').classList.toggle('visible', on);
+    if (!on) stopSteps();
+  }
+
+  async function callAI(key, provider, prompt) {
+    if (provider === 'gemini') {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      if (!res.ok) { const e = await res.json(); throw new Error(e?.error?.message || `Gemini error ${res.status}`); }
+      const d = await res.json(); return d.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else if (provider === 'openai') {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+        body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: prompt }], max_tokens: 3000 })
+      });
+      if (!res.ok) { const e = await res.json(); throw new Error(e?.error?.message || `OpenAI error ${res.status}`); }
+      const d = await res.json(); return d.choices?.[0]?.message?.content || '';
+    } else {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 3000, messages: [{ role: 'user', content: prompt }] })
+      });
+      if (!res.ok) { const e = await res.json(); throw new Error(e?.error?.message || `Anthropic error ${res.status}`); }
+      const d = await res.json(); return d.content?.[0]?.text || '';
+    }
+  }
+
+  async function runAnalysis() {
+    hideError();
+    const key = document.getElementById('apiKey').value.trim();
+    const provider = document.getElementById('provider').value;
+    const yourUrl = document.getElementById('yourUrl').value.trim();
+    const compUrl = document.getElementById('compUrl').value.trim();
+    const context = document.getElementById('context').value.trim();
+
+    if (!key) { showError('Paste your API key first.'); return; }
+    if (!yourUrl) { showError('Enter your site URL.'); return; }
+    if (!compUrl) { showError('Enter competitor URL.'); return; }
+    if (!Object.values(sectionState).some(v => v)) { showError('Enable at least one analysis section.'); return; }
+
+    setLoading(true);
+    startSteps();
+    document.getElementById('outputWrap').classList.remove('visible');
+
+    const sections = [];
+    if (sectionState.gaps) sections.push(`
+"gaps": [
+  { "topic": "topic title", "intent": "informational|commercial|navigational", "priority": "high|medium|low", "angle": "suggested angle for your site" }
+]`);
+    if (sectionState.wins) sections.push(`
+"quick_wins": [
+  { "topic": "topic title", "intent": "informational|commercial|navigational", "reason": "why this is a quick win" }
+]`);
+    if (sectionState.strengths) sections.push(`
+"strengths": [
+  { "topic": "topic title", "intent": "informational|commercial|navigational", "advantage": "why you do this better" }
+]`);
+    if (sectionState.shared) sections.push(`
+"shared": [
+  { "topic": "topic title", "winner": "yours|competitor|tied", "notes": "who covers it better and why" }
+]`);
+
+    const prompt = `You are a senior content strategist and SEO expert. Analyze the content territories of two websites based on their URLs.
+
+YOUR SITE: ${yourUrl}
+COMPETITOR: ${compUrl}
+${context ? `CONTEXT: ${context}` : ''}
+
+Based on what you know about these sites, their likely content focus, target audience, and typical content strategy for sites in their niche:
+
+Return ONLY a valid JSON object — no markdown, no backticks, no explanation. Use this structure (only include the sections requested):
+
+{
+${sections.join(',')}
+}
+
+Rules:
+- Each array should have 6-10 items minimum
+- Topics must be specific and actionable, not generic
+- Angles must be tailored to the site's apparent niche and audience
+- Priority: high = clear traffic + conversion opportunity, medium = worth doing, low = nice to have
+- Be honest — if competitor clearly dominates a topic, say so`;
+
+    try {
+      let raw = await callAI(key, provider, prompt);
+      raw = raw.replace(/```json|```/g, '').trim();
+      const data = JSON.parse(raw);
+      setLoading(false);
+      renderAnalysis(yourUrl, compUrl, data);
+    } catch(err) {
+      setLoading(false);
+      document.getElementById('emptyState').style.display = 'flex';
+      showError(err.message.includes('JSON') ? 'Could not parse response. Try again.' : 'Error: ' + err.message);
+    }
+  }
+
+  function intentBadge(intent) {
+    if (!intent) return '';
+    const cls = intent.toLowerCase().includes('comm') ? 'badge-intent-comm' : intent.toLowerCase().includes('nav') ? 'badge-intent-nav' : 'badge-intent-info';
+    return `<span class="badge ${cls}">${intent}</span>`;
+  }
+  function prioBadge(p) {
+    if (!p) return '';
+    const cls = p.toLowerCase().includes('high') ? 'badge-prio-high' : p.toLowerCase().includes('low') ? 'badge-prio-low' : 'badge-prio-med';
+    return `<span class="badge ${cls}">${p}</span>`;
+  }
+  function winnerBadge(w) {
+    if (!w) return '';
+    const cls = w.toLowerCase().includes('yours') ? 'badge-winner' : w.toLowerCase().includes('tied') ? 'badge-tied' : 'badge-prio-high';
+    return `<span class="badge ${cls}">${w}</span>`;
+  }
+
+  function renderAnalysis(yourUrl, compUrl, data) {
+    document.getElementById('yourTag').textContent = new URL(yourUrl.startsWith('http') ? yourUrl : 'https://'+yourUrl).hostname;
+    document.getElementById('compTag').textContent = new URL(compUrl.startsWith('http') ? compUrl : 'https://'+compUrl).hostname;
+
+    const body = document.getElementById('outputBody');
+    let html = '';
+
+    if (data.gaps?.length) {
+      html += `<div class="result-section">
+        <div class="section-header">
+          <span class="section-title gaps">// content gaps</span>
+          <span class="section-count gaps">${data.gaps.length} topics</span>
+          <div class="section-line"></div>
+        </div>
+        <div class="topic-list">${data.gaps.map(t => `
+          <div class="topic-item">
+            <div class="topic-item-top">
+              <span class="topic-title">${t.topic}</span>
+              <div class="topic-badges">${intentBadge(t.intent)}${prioBadge(t.priority)}</div>
+            </div>
+            ${t.angle ? `<div class="topic-angle">→ ${t.angle}</div>` : ''}
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    if (data.quick_wins?.length) {
+      html += `<div class="result-section">
+        <div class="section-header">
+          <span class="section-title wins">// quick wins</span>
+          <span class="section-count wins">${data.quick_wins.length} topics</span>
+          <div class="section-line"></div>
+        </div>
+        <div class="topic-list">${data.quick_wins.map(t => `
+          <div class="topic-item">
+            <div class="topic-item-top">
+              <span class="topic-title">${t.topic}</span>
+              <div class="topic-badges">${intentBadge(t.intent)}</div>
+            </div>
+            ${t.reason ? `<div class="topic-angle">→ ${t.reason}</div>` : ''}
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    if (data.strengths?.length) {
+      html += `<div class="result-section">
+        <div class="section-header">
+          <span class="section-title strengths">// your strengths</span>
+          <span class="section-count strengths">${data.strengths.length} topics</span>
+          <div class="section-line"></div>
+        </div>
+        <div class="topic-list">${data.strengths.map(t => `
+          <div class="topic-item">
+            <div class="topic-item-top">
+              <span class="topic-title">${t.topic}</span>
+              <div class="topic-badges">${intentBadge(t.intent)}</div>
+            </div>
+            ${t.advantage ? `<div class="topic-angle">→ ${t.advantage}</div>` : ''}
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    if (data.shared?.length) {
+      html += `<div class="result-section">
+        <div class="section-header">
+          <span class="section-title shared">// shared topics</span>
+          <span class="section-count shared">${data.shared.length} topics</span>
+          <div class="section-line"></div>
+        </div>
+        <div class="topic-list">${data.shared.map(t => `
+          <div class="topic-item">
+            <div class="topic-item-top">
+              <span class="topic-title">${t.topic}</span>
+              <div class="topic-badges">${winnerBadge(t.winner)}</div>
+            </div>
+            ${t.notes ? `<div class="topic-angle">→ ${t.notes}</div>` : ''}
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    body.innerHTML = html;
+    window._lastAnalysis = { yourUrl, compUrl, data };
+    document.getElementById('outputWrap').classList.add('visible');
+    document.getElementById('emptyState').style.display = 'none';
+  }
+
+  function copyAnalysis() {
+    if (!window._lastAnalysis) return;
+    const { yourUrl, compUrl, data } = window._lastAnalysis;
+    let text = `CONTENT GAP ANALYSIS\n${yourUrl} vs ${compUrl}\n${'='.repeat(50)}\n\n`;
+    if (data.gaps) { text += `CONTENT GAPS (${data.gaps.length})\n`; data.gaps.forEach(t => { text += `- ${t.topic} [${t.intent}] [${t.priority}]\n  → ${t.angle}\n`; }); text += '\n'; }
+    if (data.quick_wins) { text += `QUICK WINS (${data.quick_wins.length})\n`; data.quick_wins.forEach(t => { text += `- ${t.topic}\n  → ${t.reason}\n`; }); text += '\n'; }
+    if (data.strengths) { text += `YOUR STRENGTHS (${data.strengths.length})\n`; data.strengths.forEach(t => { text += `- ${t.topic}\n  → ${t.advantage}\n`; }); text += '\n'; }
+    if (data.shared) { text += `SHARED TOPICS (${data.shared.length})\n`; data.shared.forEach(t => { text += `- ${t.topic} [${t.winner}]\n  → ${t.notes}\n`; }); }
+    text += `\n---\nGenerated by content-gap-finder | engineeredai.net/tools`;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.querySelector('.toolbar-btn');
+      btn.textContent = 'copied ✓'; btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 2000);
+    });
+  }
+
+  function exportCSV() {
+    if (!window._lastAnalysis) return;
+    const { yourUrl, compUrl, data } = window._lastAnalysis;
+    const rows = [['Section','Topic','Intent','Priority/Winner','Notes/Angle']];
+    if (data.gaps) data.gaps.forEach(t => rows.push(['Gap', `"${t.topic}"`, t.intent||'', t.priority||'', `"${(t.angle||'').replace(/"/g,'""')}"`]));
+    if (data.quick_wins) data.quick_wins.forEach(t => rows.push(['Quick Win', `"${t.topic}"`, t.intent||'', '', `"${(t.reason||'').replace(/"/g,'""')}"`]));
+    if (data.strengths) data.strengths.forEach(t => rows.push(['Strength', `"${t.topic}"`, t.intent||'', '', `"${(t.advantage||'').replace(/"/g,'""')}"`]));
+    if (data.shared) data.shared.forEach(t => rows.push(['Shared', `"${t.topic}"`, '', t.winner||'', `"${(t.notes||'').replace(/"/g,'""')}"`]));
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `content-gap-${new URL(yourUrl.startsWith('http')?yourUrl:'https://'+yourUrl).hostname}.csv`;
+    a.click();
+  }
+
+  function resetAnalysis() {
+    document.getElementById('outputWrap').classList.remove('visible');
+    document.getElementById('emptyState').style.display = 'flex';
+    document.getElementById('yourUrl').value = '';
+    document.getElementById('compUrl').value = '';
+    document.getElementById('context').value = '';
+    window._lastAnalysis = null;
+  }
+</script>
+</body>
+</html>
